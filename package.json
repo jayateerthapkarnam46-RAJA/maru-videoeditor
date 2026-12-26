@@ -1,0 +1,26 @@
+{
+  "name": "maru-videoeditor",
+  "version": "1.0.0",
+  "description": "A modern browser-based video editor with timeline editing, media tools, transitions, filters, text, effects, and export controls.",
+  "main": "index.html",
+  "scripts": {
+    "build": "tailwindcss -i ./tailwind.input.css -o ./tailwind.css --minify",
+    "start": "python3 -m http.server 4173"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jayateerthapkarnam46-RAJA/maru-videoeditor.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/jayateerthapkarnam46-RAJA/maru-videoeditor/issues"
+  },
+  "homepage": "https://github.com/jayateerthapkarnam46-RAJA/maru-videoeditor#readme",
+  "devDependencies": {
+    "lucide": "^0.460.0",
+    "tailwindcss": "^3.4.17"
+  }
+}

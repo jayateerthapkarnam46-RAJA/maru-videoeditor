@@ -1,46 +1,15 @@
 # Maru Video Editor
 
-A powerful, modern, and intuitive video editing application.
+A modern browser-based video editor with timeline editing, media tools, transitions, filters, text, effects, and export controls.
 
-## Features
-
-- **Timeline Editing**: Trim, split, cut, and arrange video clips easily.
-- **Audio Controls**: Adjust volume, add background music, and sync audio tracks.
-- **Effects & Transitions**: Apply smooth transitions, visual filters, and color adjustments.
-- **Export Options**: Export videos in multiple formats and resolutions (1080p, 4K).
-
-## Getting Started
-
-### Prerequisites
-
-- Node.js (v18 or higher)
-- npm or yarn
-
-### Installation
-
-1. Clone the repository:
-   ```bash
-   git clone https://github.com/jayateerthapkarnam46-RAJA/maru-videoeditor.git
-   ```
-2. Navigate into the project directory:
-   ```bash
-   cd maru-videoeditor
-   ```
-3. Install dependencies:
-   ```bash
-   npm install
-   ```
-
-### Running the Application
+## Run locally
 
 ```bash
-npm start
+python3 -m http.server 4173
 ```
 
-## Contributing
+Open `http://localhost:4173`.
 
-Contributions are welcome! Please feel free to submit a Pull Request.
+## Deploy
 
-## License
-
-This project is licensed under the MIT License.
+This is a static app and can be deployed on GitHub Pages, Cloudflare Pages, Netlify, or any static host.
