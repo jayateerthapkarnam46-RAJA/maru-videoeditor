@@ -2,14 +2,19 @@
 <html lang="en" class="dark" data-theme="gold">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="manifest" href="./manifest.json" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0d0e11" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="icon" type="image/png" href="./icon-192.png" />
-  <link rel="apple-touch-icon" href="./icon-192.png" />
   <title>Maru — Browser Video Editor</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Bangers&family=Bebas+Neue&family=Cinzel:wght@700;900&family=Dancing+Script:wght@700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600;800&family=Lobster&family=Montserrat:wght@700;900&family=Orbitron:wght@700;900&family=Oswald:wght@600;700&family=Pacifico&family=Permanent+Marker&family=Playfair+Display:ital,wght@0,700;1,700&family=Poppins:wght@600;800&family=Righteous&family=Rubik+Mono+One&family=Shadows+Into+Light&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./tailwind.css" />
   <script src="./lucide.min.js"></script>
   <style>
@@ -22,13 +27,21 @@
       --maru-sky: #86C5FF;
     }
     * { box-sizing: border-box; }
+    html {
+      overscroll-behavior-y: contain;
+      -webkit-text-size-adjust: 100%;
+    }
     body {
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
       background-color: var(--maru-bg);
       color: #f3f4f6;
       margin: 0;
       overflow-x: hidden;
+      overscroll-behavior-y: contain;
       user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      padding-top: env(safe-area-inset-top, 0px);
+      padding-bottom: env(safe-area-inset-bottom, 0px);
     }
     .maru-gradient {
       background: linear-gradient(135deg, #6CEBF2 0%, #00d8e8 55%, #86C5FF 100%);
@@ -249,6 +262,9 @@
           <span class="font-bold text-base tracking-tight maru-gradient-text">Maru</span>
         </div>
         <div class="flex items-center gap-1.5">
+          <button id="homeInstallBtn" title="Install Maru App" class="hidden h-8 px-2.5 rounded-full bg-[#00d8e8]/15 hover:bg-[#00d8e8]/25 border border-[#00d8e8]/45 items-center gap-1 text-[11px] font-bold text-[#6CEBF2] transition">
+            <span>📲</span><span>Install</span>
+          </button>
           <button id="homeSearchToggleBtn" title="Search projects" class="w-9 h-9 rounded-full hover:bg-white/10 flex items-center justify-center text-gray-200 transition">
             <i data-lucide="search" class="w-5 h-5"></i>
           </button>
@@ -636,6 +652,10 @@
         <option value="1080" selected>1080P</option>
         <option value="4k">4K</option>
       </select>
+
+      <button id="fullscreenBtn" title="Toggle Fullscreen" class="p-1.5 rounded-lg bg-[#18191f] hover:bg-white/10 border border-white/10 text-gray-200 transition shrink-0" aria-label="Toggle Fullscreen">
+        <i data-lucide="maximize-2" class="w-4 h-4"></i>
+      </button>
 
       <button id="exportBtn" class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-[#00d8e8] hover:bg-[#19e3f2] text-black font-bold text-xs sm:text-sm shadow transition">
         <span>Export</span>
@@ -2044,6 +2064,13 @@
   </div>
 
   <!-- Toast Notification -->
+  <!-- Desktop Browser Drag-and-Drop Overlay -->
+  <div id="browserDropOverlay" class="hidden fixed inset-0 z-[90] bg-black/80 border-4 border-dashed border-[#00d8e8] flex flex-col items-center justify-center gap-3 pointer-events-none px-6 text-center">
+    <div class="w-16 h-16 rounded-2xl bg-[#00d8e8]/20 border border-[#00d8e8]/50 flex items-center justify-center text-3xl">🎬</div>
+    <p class="text-lg font-extrabold text-white">Drop to Import into Maru</p>
+    <p class="text-xs text-gray-300">Supports videos, photos, and audio files directly from your browser</p>
+  </div>
+
   <div id="toast" class="pointer-events-none fixed bottom-5 left-1/2 -translate-x-1/2 z-[60] px-4 py-2 rounded-full bg-[#23252c] border border-white/15 text-xs font-medium text-white shadow-xl opacity-0 transition-opacity duration-200"></div>
 
   <script>
@@ -8196,20 +8223,44 @@
             aStream.getAudioTracks().forEach(t => stream.addTrack(t));
           }
         } catch (_) {}
-        const mimeType = MediaRecorder.isTypeSupported('video/webm;codecs=vp9')
-          ? 'video/webm;codecs=vp9'
-          : 'video/webm';
+        const candidateMimes = [
+          'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
+          'video/mp4',
+          'video/webm;codecs=vp9,opus',
+          'video/webm;codecs=vp9',
+          'video/webm;codecs=vp8,opus',
+          'video/webm'
+        ];
+        const chosenMime = candidateMimes.find(m => {
+          try { return typeof MediaRecorder.isTypeSupported === 'function' && MediaRecorder.isTypeSupported(m); } catch (_) { return false; }
+        }) || '';
+        const isMp4 = chosenMime.startsWith('video/mp4');
+        const outMime = isMp4 ? 'video/mp4' : 'video/webm';
+        const outExt = isMp4 ? 'mp4' : 'webm';
+
+        let exportWakeLock = null;
+        try {
+          if (navigator.wakeLock && typeof navigator.wakeLock.request === 'function') {
+            exportWakeLock = await navigator.wakeLock.request('screen');
+          }
+        } catch (_) {}
 
         const chunks = [];
         const qVal = document.getElementById('exportQualitySelect')?.value || '1080';
         const bps = qVal === '4k' ? 9_000_000 : qVal === '1080' ? 5_000_000 : 2_800_000;
-        activeRecorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: bps });
+        try {
+          const recOpts = chosenMime ? { mimeType: chosenMime, videoBitsPerSecond: bps } : { videoBitsPerSecond: bps };
+          activeRecorder = new MediaRecorder(stream, recOpts);
+        } catch (_) {
+          activeRecorder = new MediaRecorder(stream);
+        }
         activeRecorder.ondataavailable = (ev) => {
           if (ev.data && ev.data.size > 0) chunks.push(ev.data);
         };
 
         activeRecorder.onstop = () => {
           state.isExporting = false;
+          if (exportWakeLock) { try { exportWakeLock.release(); } catch (_) {} exportWakeLock = null; }
           renderOverlayDom();
           if (exportCancelled) {
             modal.classList.add('hidden');
@@ -8219,9 +8270,9 @@
           if (lastExportUrl) {
             try { URL.revokeObjectURL(lastExportUrl); } catch (_) {}
           }
-          lastExportBlob = new Blob(chunks, { type: 'video/webm' });
+          lastExportBlob = new Blob(chunks, { type: outMime });
           lastExportUrl = URL.createObjectURL(lastExportBlob);
-          lastExportName = `maru_export_${Date.now()}.webm`;
+          lastExportName = `maru_export_${Date.now()}.${outExt}`;
           triggerExportDownload();
           const sizeMb = (lastExportBlob.size / (1024 * 1024)).toFixed(1);
           const metaEl = document.getElementById('exportFileMeta');
@@ -9451,12 +9502,148 @@
         });
       });
 
+      // --- Web Browser Optimizations (PWA Install, Fullscreen, Tab Safety, Drag & Drop, Wheel Zoom) ---
+      let deferredInstallPrompt = null;
+      const homeInstallBtn = document.getElementById('homeInstallBtn');
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredInstallPrompt = e;
+        if (homeInstallBtn) {
+          homeInstallBtn.classList.remove('hidden');
+          homeInstallBtn.classList.add('inline-flex');
+        }
+      });
+      homeInstallBtn?.addEventListener('click', async () => {
+        if (!deferredInstallPrompt) return;
+        try {
+          deferredInstallPrompt.prompt();
+          const choice = await deferredInstallPrompt.userChoice;
+          if (choice && choice.outcome === 'accepted') {
+            showToast('Maru installed on your device!');
+          }
+        } catch (_) {}
+        deferredInstallPrompt = null;
+        homeInstallBtn.classList.add('hidden');
+        homeInstallBtn.classList.remove('inline-flex');
+      });
+      window.addEventListener('appinstalled', () => {
+        deferredInstallPrompt = null;
+        if (homeInstallBtn) {
+          homeInstallBtn.classList.add('hidden');
+          homeInstallBtn.classList.remove('inline-flex');
+        }
+      });
+
+      document.getElementById('fullscreenBtn')?.addEventListener('click', async () => {
+        try {
+          if (!document.fullscreenElement) {
+            if (document.documentElement.requestFullscreen) {
+              await document.documentElement.requestFullscreen();
+            } else {
+              showToast('Fullscreen not supported in this browser');
+            }
+          } else if (document.exitFullscreen) {
+            await document.exitFullscreen();
+          }
+        } catch (_) {
+          showToast('Fullscreen unavailable here');
+        }
+      });
+
+      // Pause playback automatically when browser tab goes to background (saves phone battery & RAM)
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden && state.isPlaying && !state.isExporting) {
+          pausePlayback();
+        }
+      });
+
+      // Warn before accidentally closing/refreshing tab with active clips in editor
+      window.addEventListener('beforeunload', (e) => {
+        const inEditor = !document.getElementById('editorView')?.classList.contains('hidden');
+        if (inEditor && state.project.clips.length > 0 && !state.isExporting) {
+          e.preventDefault();
+          e.returnValue = '';
+        }
+      });
+
+      // Desktop / Trackpad wheel zoom (Ctrl/Cmd + wheel) & horizontal scroll on timeline
+      const tlViewport = document.getElementById('timelineViewport');
+      tlViewport?.addEventListener('wheel', (e) => {
+        if (e.ctrlKey || e.metaKey) {
+          e.preventDefault();
+          const step = e.deltaY < 0 ? 12 : -12;
+          setTimelineZoom(state.pixelsPerSecond + step);
+        } else if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && e.deltaY !== 0) {
+          e.preventDefault();
+          tlViewport.scrollLeft += e.deltaY;
+        }
+      }, { passive: false });
+
+      // Global Drag & Drop media import for desktop browsers
+      const dropOverlay = document.getElementById('browserDropOverlay');
+      let dragDepth = 0;
+      window.addEventListener('dragenter', (e) => {
+        if (e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files')) {
+          e.preventDefault();
+          dragDepth++;
+          dropOverlay?.classList.remove('hidden');
+        }
+      });
+      window.addEventListener('dragover', (e) => {
+        if (e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files')) {
+          e.preventDefault();
+        }
+      });
+      window.addEventListener('dragleave', () => {
+        dragDepth = Math.max(0, dragDepth - 1);
+        if (dragDepth === 0) dropOverlay?.classList.add('hidden');
+      });
+      window.addEventListener('drop', (e) => {
+        dragDepth = 0;
+        dropOverlay?.classList.add('hidden');
+        const files = Array.from(e.dataTransfer?.files || []);
+        if (!files.length) return;
+        e.preventDefault();
+
+        const videos = files.filter(f => f.type.startsWith('video/'));
+        const audios = files.filter(f => f.type.startsWith('audio/'));
+        const images = files.filter(f => f.type.startsWith('image/'));
+        if (!videos.length && !audios.length && !images.length) {
+          showToast('Drop a video, audio, or image file');
+          return;
+        }
+
+        const inHome = !document.getElementById('homeView')?.classList.contains('hidden');
+        if (inHome) {
+          openProjectInEditor(null);
+        }
+
+        const feedInput = (inputId, list) => {
+          const inp = document.getElementById(inputId);
+          if (!inp || !list.length || typeof DataTransfer === 'undefined') return;
+          const dt = new DataTransfer();
+          list.forEach(f => dt.items.add(f));
+          inp.files = dt.files;
+          inp.dispatchEvent(new Event('change', { bubbles: true }));
+        };
+        if (videos.length) feedInput('videoFileInput', videos);
+        if (audios.length) feedInput('audioFileInput', [audios[0]]);
+        if (images.length) feedInput('pipFileInput', [images[0]]);
+      });
+
       // Boot on CapCut-Style Home Dashboard
       lucide.createIcons();
       applyAspectRatio('9:16');
       loadBlankProject();
       renderHomeProjects();
     })();
+  </script>
+  <script>
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
   </script>
 </body>
 </html>
