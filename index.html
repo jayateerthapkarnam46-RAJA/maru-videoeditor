@@ -12,6 +12,8 @@
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
 
+  <link rel="dns-prefetch" href="https://cdn.tailwindcss.com" />
+  <link rel="dns-prefetch" href="https://unpkg.com" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Anton&family=Bangers&family=Bebas+Neue&family=Cinzel:wght@700;900&family=Dancing+Script:wght@700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600;800&family=Lobster&family=Montserrat:wght@700;900&family=Orbitron:wght@700;900&family=Oswald:wght@600;700&family=Pacifico&family=Permanent+Marker&family=Playfair+Display:ital,wght@0,700;1,700&family=Poppins:wght@600;800&family=Righteous&family=Rubik+Mono+One&family=Shadows+Into+Light&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
@@ -615,7 +617,7 @@
   <!-- Hidden File Inputs -->
   <input id="videoFileInput" type="file" accept="video/*" multiple class="hidden" />
   <input id="pipFileInput" type="file" accept="video/*,image/*" class="hidden" />
-  <input id="audioFileInput" type="file" accept="audio/*" class="hidden" />
+  <input id="audioFileInput" type="file" accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac,.webm" class="hidden" />
   <input id="bgImageInput" type="file" accept="image/*" class="hidden" />
 
   <!-- CapCut Top Editor Bar (X, Search, 1080P, Cyan Export) -->
@@ -1698,27 +1700,57 @@
           <div class="flex items-center justify-between gap-2 bg-[#131417] p-2.5 rounded-lg border border-white/10">
             <div class="flex items-center gap-2 min-w-0">
               <i data-lucide="music" class="w-4 h-4 text-[#6CEBF2] shrink-0"></i>
-              <span id="audioFileName" class="text-xs font-medium text-white truncate">track.mp3</span>
+              <div class="min-w-0">
+                <div id="audioFileName" class="text-xs font-medium text-white truncate">track.mp3</div>
+                <div id="audioDurationLabel" class="text-[10px] text-gray-400">00:00</div>
+              </div>
             </div>
-            <button id="removeAudioBtn" class="text-xs text-red-400 hover:text-red-300 shrink-0">Remove</button>
+            <div class="flex items-center gap-2 shrink-0">
+              <label for="audioFileInput" class="cursor-pointer text-[11px] font-semibold text-[#6CEBF2] hover:underline">Replace</label>
+              <button id="removeAudioBtn" class="text-[11px] text-red-400 hover:text-red-300">Remove</button>
+            </div>
           </div>
+
+          <button id="previewAudioBtn" class="w-full py-2 px-3 rounded-lg bg-[#00d8e8]/15 hover:bg-[#00d8e8]/25 border border-[#00d8e8]/40 text-xs font-bold text-[#6CEBF2] transition">
+            ▶ Preview Music
+          </button>
 
           <div class="space-y-1">
             <div class="flex justify-between text-xs text-gray-400">
               <span>Music Volume</span>
               <span id="bgAudioVolumeVal">50%</span>
             </div>
-            <input id="bgAudioVolumeSlider" type="range" min="0" max="100" value="50" class="w-full" />
+            <input id="bgAudioVolumeSlider" type="range" min="0" max="100" value="50" class="fx-slider w-full" />
           </div>
 
-          <div class="flex items-center justify-between text-xs pt-1">
-            <label class="flex items-center gap-2 text-gray-300 cursor-pointer">
+          <div class="space-y-1">
+            <div class="flex justify-between text-xs text-gray-400">
+              <span>Trim Start (Cut In)</span>
+              <span id="audioTrimStartVal">0.0s</span>
+            </div>
+            <input id="audioTrimStartSlider" type="range" min="0" max="95" value="0" class="fx-slider w-full" />
+          </div>
+
+          <div class="space-y-1">
+            <div class="flex justify-between text-xs text-gray-400">
+              <span>Trim End (Cut Out)</span>
+              <span id="audioTrimEndVal">100%</span>
+            </div>
+            <input id="audioTrimEndSlider" type="range" min="5" max="100" value="100" class="fx-slider w-full" />
+          </div>
+
+          <div class="flex items-center justify-between text-xs pt-1 flex-wrap gap-2">
+            <label class="flex items-center gap-1.5 text-gray-300 cursor-pointer">
               <input id="audioFadeInCheck" type="checkbox" class="rounded accent-[#00d8e8]" />
-              Fade In (1.5s)
+              Fade In
             </label>
-            <label class="flex items-center gap-2 text-gray-300 cursor-pointer">
+            <label class="flex items-center gap-1.5 text-gray-300 cursor-pointer">
               <input id="audioFadeOutCheck" type="checkbox" class="rounded accent-[#00d8e8]" />
-              Fade Out (1.5s)
+              Fade Out
+            </label>
+            <label class="flex items-center gap-1.5 text-gray-300 cursor-pointer">
+              <input id="audioLoopCheck" type="checkbox" checked class="rounded accent-[#00d8e8]" />
+              Loop
             </label>
           </div>
 
@@ -2303,9 +2335,7 @@
         if (project.audioTrack && project.audioTrack.mediaId) {
           const rec = await idbGetMedia(project.audioTrack.mediaId);
           if (rec && rec.blob) {
-            if (bgAudioEl) bgAudioEl.pause();
-            bgAudioEl = new Audio(URL.createObjectURL(rec.blob));
-            bgAudioEl.loop = true;
+            setupBgAudioElement(rec.blob, project.audioTrack.loop !== false);
             decodeAudioWaveform(rec.blob);
             restored++;
           }
@@ -2380,8 +2410,16 @@
             peaks.push(Math.max(0.12, Math.min(1, max)));
           }
           audioWaveformPeaks = peaks;
+          if (state.project.audioTrack && audioBuf && isFinite(audioBuf.duration) && audioBuf.duration > 0) {
+            const durMs = Math.max(1000, Math.round(audioBuf.duration * 1000));
+            state.project.audioTrack.durationMs = durMs;
+            if (!state.project.audioTrack.trimEndMs || state.project.audioTrack.trimEndMs > durMs) {
+              state.project.audioTrack.trimEndMs = durMs;
+            }
+          }
           ctxA.close().catch(() => {});
           renderTimeline();
+          renderInspector();
         } catch (_) {
           audioWaveformPeaks = Array.from({ length: 48 }, (_, i) => 0.25 + Math.abs(Math.sin(i * 0.7)) * 0.65);
           renderTimeline();
@@ -2521,8 +2559,88 @@
         targetCtx.clip(invert ? 'evenodd' : 'nonzero');
       }
       let bgAudioEl = null;
+      let bgAudioUrl = null;
+      let bgAudioCtx = null;
+      let bgAudioGainNode = null;
+      let bgAudioDestNode = null;
+      let isPreviewingMusic = false;
       let sfxAudioCtx = null;
       let lastTriggeredSfxMs = -1;
+
+      function ensureBgAudioGraph(el) {
+        try {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC || !el) return;
+          if (!bgAudioCtx) bgAudioCtx = new AC();
+          if (bgAudioCtx.state === 'suspended') bgAudioCtx.resume().catch(() => {});
+          const src = bgAudioCtx.createMediaElementSource(el);
+          bgAudioGainNode = bgAudioCtx.createGain();
+          bgAudioDestNode = bgAudioCtx.createMediaStreamDestination();
+          src.connect(bgAudioGainNode);
+          bgAudioGainNode.connect(bgAudioCtx.destination);
+          bgAudioGainNode.connect(bgAudioDestNode);
+        } catch (_) {
+          bgAudioGainNode = null;
+          bgAudioDestNode = null;
+        }
+      }
+
+      function setupBgAudioElement(blobOrUrl, loop = true) {
+        if (bgAudioEl) {
+          try { bgAudioEl.pause(); } catch (_) {}
+        }
+        if (bgAudioUrl) {
+          try { URL.revokeObjectURL(bgAudioUrl); } catch (_) {}
+          bgAudioUrl = null;
+        }
+        isPreviewingMusic = false;
+        const url = typeof blobOrUrl === 'string' ? blobOrUrl : URL.createObjectURL(blobOrUrl);
+        if (typeof blobOrUrl !== 'string') bgAudioUrl = url;
+        const el = new Audio();
+        el.preload = 'auto';
+        el.crossOrigin = 'anonymous';
+        el.loop = loop;
+        el.src = url;
+        el.addEventListener('loadedmetadata', () => {
+          if (state.project.audioTrack && isFinite(el.duration) && el.duration > 0) {
+            const durMs = Math.max(1000, Math.round(el.duration * 1000));
+            state.project.audioTrack.durationMs = durMs;
+            if (!state.project.audioTrack.trimEndMs || state.project.audioTrack.trimEndMs > durMs) {
+              state.project.audioTrack.trimEndMs = durMs;
+            }
+            renderTimeline();
+            renderInspector();
+          }
+        });
+        el.addEventListener('ended', () => {
+          if (isPreviewingMusic) {
+            isPreviewingMusic = false;
+            const btn = document.getElementById('previewAudioBtn');
+            if (btn) btn.textContent = '▶ Preview Music';
+          }
+        });
+        bgAudioEl = el;
+        ensureBgAudioGraph(el);
+        return el;
+      }
+
+      function applyBgAudioGainAndFx(vol, fxMode) {
+        const clamped = Math.max(0, Math.min(1, Number.isFinite(vol) ? vol : 0.5));
+        if (bgAudioGainNode && bgAudioCtx) {
+          try { bgAudioGainNode.gain.setValueAtTime(clamped, bgAudioCtx.currentTime); } catch (_) {}
+        }
+        if (bgAudioEl) {
+          try { bgAudioEl.volume = clamped; } catch (_) {}
+          const rate = fxMode === 'deep' ? 0.82 : fxMode === 'chipmunk' ? 1.35 : fxMode === 'fast' ? 1.15 : 1.0;
+          bgAudioEl.playbackRate = rate;
+          const keepPitch = (fxMode === 'normal' || fxMode === 'fast');
+          try {
+            if ('preservesPitch' in bgAudioEl) bgAudioEl.preservesPitch = keepPitch;
+            if ('webkitPreservesPitch' in bgAudioEl) bgAudioEl.webkitPreservesPitch = keepPitch;
+            if ('mozPreservesPitch' in bgAudioEl) bgAudioEl.mozPreservesPitch = keepPitch;
+          } catch (_) {}
+        }
+      }
 
       function playSynthSfx(kind) {
         try {
@@ -2711,6 +2829,7 @@
       const snapGuideY = document.getElementById('snapGuideY');
       const timeReadout = document.getElementById('timeReadout');
       const playPauseBtn = document.getElementById('playPauseBtn');
+      const playPauseIcon = document.getElementById('playPauseIcon');
       const rewindBtn = document.getElementById('rewindBtn');
       const timelineViewport = document.getElementById('timelineViewport');
       const timelineContent = document.getElementById('timelineContent');
@@ -5574,24 +5693,44 @@
         }
 
         if (bgAudioEl && state.project.audioTrack) {
+          const track = state.project.audioTrack;
           const totalMs = Math.max(1, getTotalDurationMs());
-          let vol = state.project.audioTrack.volume;
-          if (state.project.audioTrack.fadeIn && state.playheadMs < 1500) {
+          const rawDurSec = (isFinite(bgAudioEl.duration) && bgAudioEl.duration > 0)
+            ? bgAudioEl.duration
+            : Math.max(1, (track.durationMs || 15000) / 1000);
+          const trimStartSec = Math.max(0, Math.min(rawDurSec - 0.2, (track.trimStartMs || 0) / 1000));
+          const trimEndSec = Math.max(trimStartSec + 0.2, Math.min(rawDurSec, (track.trimEndMs || (rawDurSec * 1000)) / 1000));
+          const segDurSec = Math.max(0.2, trimEndSec - trimStartSec);
+          const shouldLoop = track.loop !== false;
+          bgAudioEl.loop = shouldLoop;
+
+          let vol = track.volume ?? 0.5;
+          if (track.fadeIn && state.playheadMs < 1500) {
             vol *= Math.max(0, state.playheadMs / 1500);
           }
-          if (state.project.audioTrack.fadeOut && totalMs - state.playheadMs < 1500) {
+          if (track.fadeOut && totalMs - state.playheadMs < 1500) {
             vol *= Math.max(0, (totalMs - state.playheadMs) / 1500);
           }
-          bgAudioEl.volume = Math.max(0, Math.min(1, vol));
-          const fxMode = state.project.audioTrack.fx || 'normal';
-          bgAudioEl.playbackRate = fxMode === 'deep' ? 0.82 : fxMode === 'chipmunk' ? 1.35 : fxMode === 'fast' ? 1.15 : 1.0;
-          const targetSec = state.playheadMs / 1000;
+          applyBgAudioGainAndFx(vol, track.fx || 'normal');
+
+          const playSec = state.playheadMs / 1000;
+          const pastEnd = !shouldLoop && playSec >= segDurSec;
+          const targetSec = trimStartSec + (shouldLoop ? (playSec % segDurSec) : Math.min(playSec, segDurSec));
+
           if (state.isPlaying) {
-            if (forceSeek && Math.abs(bgAudioEl.currentTime - targetSec) > 0.25) {
-              bgAudioEl.currentTime = targetSec % (bgAudioEl.duration || 1);
+            isPreviewingMusic = false;
+            const prevBtn = document.getElementById('previewAudioBtn');
+            if (prevBtn) prevBtn.textContent = '▶ Preview Music';
+            if (bgAudioCtx && bgAudioCtx.state === 'suspended') bgAudioCtx.resume().catch(() => {});
+            if (pastEnd) {
+              if (!bgAudioEl.paused) bgAudioEl.pause();
+            } else {
+              if (bgAudioEl.readyState >= 1 && (forceSeek || bgAudioEl.currentTime < trimStartSec - 0.1 || bgAudioEl.currentTime >= trimEndSec - 0.05 || Math.abs(bgAudioEl.currentTime - targetSec) > 0.35)) {
+                try { bgAudioEl.currentTime = targetSec; } catch (_) {}
+              }
+              if (bgAudioEl.paused) bgAudioEl.play().catch(() => {});
             }
-            if (bgAudioEl.paused) bgAudioEl.play().catch(() => {});
-          } else if (!bgAudioEl.paused) {
+          } else if (!isPreviewingMusic && !bgAudioEl.paused) {
             bgAudioEl.pause();
           }
         }
@@ -6272,7 +6411,15 @@
             const yPct = Math.round((100 - hPct) / 2);
             return `<rect x="${x.toFixed(1)}%" y="${yPct}%" width="1.1%" height="${hPct}%" rx="1" fill="rgba(255,255,255,0.45)"/>`;
           }).join('');
+          bar.classList.add('cursor-pointer', 'hover:brightness-110', 'transition');
+          bar.title = 'Tap to edit music (Volume, Trim, Fade, FX)';
           bar.innerHTML = `<svg class="absolute inset-0 w-full h-full pointer-events-none" preserveAspectRatio="none">${barsSvg}</svg><span class="relative z-10 truncate drop-shadow">♪ ${state.project.audioTrack.name}</span>`;
+          bar.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            const lbl = document.getElementById('drawerTitleLabel');
+            if (lbl) lbl.textContent = 'Music Editor';
+            openInspectorDrawer('audio');
+          });
           audioTrackRow.appendChild(bar);
         }
 
@@ -6733,12 +6880,30 @@
         document.getElementById('audioEmpty').classList.toggle('hidden', hasAudio);
         document.getElementById('audioControls').classList.toggle('hidden', !hasAudio);
         if (hasAudio) {
-          document.getElementById('audioFileName').textContent = state.project.audioTrack.name;
-          const pct = Math.round(state.project.audioTrack.volume * 100);
+          const tr = state.project.audioTrack;
+          document.getElementById('audioFileName').textContent = tr.name;
+          const durMs = Math.max(1000, tr.durationMs || 15000);
+          const trimStartMs = Math.max(0, Math.min(durMs - 200, tr.trimStartMs || 0));
+          const trimEndMs = Math.max(trimStartMs + 200, Math.min(durMs, tr.trimEndMs || durMs));
+          const durLbl = document.getElementById('audioDurationLabel');
+          if (durLbl) durLbl.textContent = `${(trimStartMs / 1000).toFixed(1)}s – ${(trimEndMs / 1000).toFixed(1)}s (${(durMs / 1000).toFixed(1)}s total)`;
+          const pct = Math.round((tr.volume ?? 0.5) * 100);
           document.getElementById('bgAudioVolumeSlider').value = pct;
           document.getElementById('bgAudioVolumeVal').textContent = `${pct}%`;
-          document.getElementById('audioFadeInCheck').checked = Boolean(state.project.audioTrack.fadeIn);
-          document.getElementById('audioFadeOutCheck').checked = Boolean(state.project.audioTrack.fadeOut);
+          const sPct = Math.round((trimStartMs / durMs) * 100);
+          const ePct = Math.round((trimEndMs / durMs) * 100);
+          const sSlider = document.getElementById('audioTrimStartSlider');
+          const eSlider = document.getElementById('audioTrimEndSlider');
+          if (sSlider) sSlider.value = Math.min(95, sPct);
+          if (eSlider) eSlider.value = Math.max(5, ePct);
+          const sVal = document.getElementById('audioTrimStartVal');
+          const eVal = document.getElementById('audioTrimEndVal');
+          if (sVal) sVal.textContent = `${(trimStartMs / 1000).toFixed(1)}s`;
+          if (eVal) eVal.textContent = `${(trimEndMs / 1000).toFixed(1)}s`;
+          document.getElementById('audioFadeInCheck').checked = Boolean(tr.fadeIn);
+          document.getElementById('audioFadeOutCheck').checked = Boolean(tr.fadeOut);
+          const loopCk = document.getElementById('audioLoopCheck');
+          if (loopCk) loopCk.checked = tr.loop !== false;
         }
 
         // FX & Filter tab sync
@@ -6941,18 +7106,30 @@
       document.getElementById('audioFileInput').addEventListener('change', (e) => {
         const file = (e.target.files || [])[0];
         if (!file) return;
-        if (bgAudioEl) bgAudioEl.pause();
-        bgAudioEl = new Audio(URL.createObjectURL(file));
-        bgAudioEl.loop = true;
+        setupBgAudioElement(file, true);
 
         const audioMediaId = uid('audm');
         idbSaveMedia(audioMediaId, file, { kind: 'audio', name: file.name });
-        decodeAudioWaveform(file);
         commitChange(() => {
-          state.project.audioTrack = { mediaId: audioMediaId, name: file.name, volume: 0.5, fadeIn: true, fadeOut: true, fx: 'normal' };
+          state.project.audioTrack = {
+            mediaId: audioMediaId,
+            name: file.name,
+            durationMs: 15000,
+            trimStartMs: 0,
+            trimEndMs: 15000,
+            volume: 0.5,
+            fadeIn: true,
+            fadeOut: true,
+            loop: true,
+            fx: 'normal'
+          };
         });
+        decodeAudioWaveform(file);
+        const lbl = document.getElementById('drawerTitleLabel');
+        if (lbl) lbl.textContent = 'Music Editor';
+        openInspectorDrawer('audio');
         e.target.value = '';
-        showToast(`Added audio: ${file.name}`);
+        showToast(`Added music: ${file.name}`);
       });
 
       // --- Controls Wiring ---
@@ -7462,20 +7639,40 @@
         try {
           const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
           voiceChunks = [];
-          voiceRecorder = new MediaRecorder(stream);
+          const voiceMime = (typeof MediaRecorder.isTypeSupported === 'function' && MediaRecorder.isTypeSupported('audio/webm'))
+            ? 'audio/webm'
+            : (typeof MediaRecorder.isTypeSupported === 'function' && MediaRecorder.isTypeSupported('audio/mp4'))
+              ? 'audio/mp4'
+              : '';
+          voiceRecorder = voiceMime ? new MediaRecorder(stream, { mimeType: voiceMime }) : new MediaRecorder(stream);
           voiceRecorder.ondataavailable = (ev) => { if (ev.data && ev.data.size > 0) voiceChunks.push(ev.data); };
           voiceRecorder.onstop = () => {
             isRecordingVoice = false;
             label.textContent = 'Record Voiceover';
             stream.getTracks().forEach(t => t.stop());
             if (!voiceChunks.length) return;
-            const blob = new Blob(voiceChunks, { type: 'audio/webm' });
-            if (bgAudioEl) bgAudioEl.pause();
-            bgAudioEl = new Audio(URL.createObjectURL(blob));
-            bgAudioEl.loop = false;
+            const outVoiceMime = voiceMime || 'audio/webm';
+            const ext = outVoiceMime.includes('mp4') ? 'm4a' : 'webm';
+            const blob = new Blob(voiceChunks, { type: outVoiceMime });
+            const voName = `Voiceover_${new Date().toLocaleTimeString().replace(/:/g, '')}.${ext}`;
+            const voMediaId = uid('audm');
+            setupBgAudioElement(blob, false);
+            idbSaveMedia(voMediaId, blob, { kind: 'audio', name: voName });
             commitChange(() => {
-              state.project.audioTrack = { name: `Voiceover_${new Date().toLocaleTimeString().replace(/:/g, '')}.webm`, volume: 1.0, fadeIn: false, fadeOut: false };
+              state.project.audioTrack = {
+                mediaId: voMediaId,
+                name: voName,
+                durationMs: 10000,
+                trimStartMs: 0,
+                trimEndMs: 10000,
+                volume: 1.0,
+                fadeIn: false,
+                fadeOut: false,
+                loop: false,
+                fx: 'normal'
+              };
             });
+            decodeAudioWaveform(blob);
             showToast('Voiceover added to Audio track');
           };
           voiceRecorder.start();
@@ -8060,12 +8257,71 @@
         });
       });
 
-      // Audio controls
-      document.getElementById('bgAudioVolumeSlider').addEventListener('input', (e) => {
+      // Audio & Music Editor controls
+      bindDirectTapSlider(document.getElementById('bgAudioVolumeSlider'), (v) => {
         if (!state.project.audioTrack) return;
-        state.project.audioTrack.volume = Number(e.target.value) / 100;
-        document.getElementById('bgAudioVolumeVal').textContent = `${e.target.value}%`;
-        syncMediaElements(false);
+        const pct = Math.max(0, Math.min(100, Math.round(Number(v) || 0)));
+        state.project.audioTrack.volume = pct / 100;
+        document.getElementById('bgAudioVolumeSlider').value = pct;
+        document.getElementById('bgAudioVolumeVal').textContent = `${pct}%`;
+        applyBgAudioGainAndFx(state.project.audioTrack.volume, state.project.audioTrack.fx || 'normal');
+      });
+
+      bindDirectTapSlider(document.getElementById('audioTrimStartSlider'), (v) => {
+        if (!state.project.audioTrack) return;
+        const tr = state.project.audioTrack;
+        const durMs = Math.max(1000, tr.durationMs || 15000);
+        const pct = Math.max(0, Math.min(95, Math.round(Number(v) || 0)));
+        const nextStart = Math.round((pct / 100) * durMs);
+        tr.trimStartMs = Math.min(nextStart, (tr.trimEndMs || durMs) - 300);
+        document.getElementById('audioTrimStartSlider').value = Math.round((tr.trimStartMs / durMs) * 100);
+        document.getElementById('audioTrimStartVal').textContent = `${(tr.trimStartMs / 1000).toFixed(1)}s`;
+        const durLbl = document.getElementById('audioDurationLabel');
+        if (durLbl) durLbl.textContent = `${(tr.trimStartMs / 1000).toFixed(1)}s – ${((tr.trimEndMs || durMs) / 1000).toFixed(1)}s (${(durMs / 1000).toFixed(1)}s total)`;
+        if (bgAudioEl && isPreviewingMusic && bgAudioEl.readyState >= 1) {
+          try { bgAudioEl.currentTime = tr.trimStartMs / 1000; } catch (_) {}
+        }
+      });
+
+      bindDirectTapSlider(document.getElementById('audioTrimEndSlider'), (v) => {
+        if (!state.project.audioTrack) return;
+        const tr = state.project.audioTrack;
+        const durMs = Math.max(1000, tr.durationMs || 15000);
+        const pct = Math.max(5, Math.min(100, Math.round(Number(v) || 100)));
+        const nextEnd = Math.round((pct / 100) * durMs);
+        tr.trimEndMs = Math.max(nextEnd, (tr.trimStartMs || 0) + 300);
+        document.getElementById('audioTrimEndSlider').value = Math.round((tr.trimEndMs / durMs) * 100);
+        document.getElementById('audioTrimEndVal').textContent = `${(tr.trimEndMs / 1000).toFixed(1)}s`;
+        const durLbl = document.getElementById('audioDurationLabel');
+        if (durLbl) durLbl.textContent = `${((tr.trimStartMs || 0) / 1000).toFixed(1)}s – ${(tr.trimEndMs / 1000).toFixed(1)}s (${(durMs / 1000).toFixed(1)}s total)`;
+      });
+
+      document.getElementById('previewAudioBtn')?.addEventListener('click', () => {
+        const btn = document.getElementById('previewAudioBtn');
+        if (!bgAudioEl || !state.project.audioTrack) {
+          showToast('Import a music track first');
+          return;
+        }
+        if (isPreviewingMusic) {
+          isPreviewingMusic = false;
+          try { bgAudioEl.pause(); } catch (_) {}
+          if (btn) btn.textContent = '▶ Preview Music';
+          return;
+        }
+        if (state.isPlaying) pausePlayback();
+        if (bgAudioCtx && bgAudioCtx.state === 'suspended') bgAudioCtx.resume().catch(() => {});
+        const tr = state.project.audioTrack;
+        applyBgAudioGainAndFx(tr.volume ?? 0.5, tr.fx || 'normal');
+        if (bgAudioEl.readyState >= 1) {
+          try { bgAudioEl.currentTime = (tr.trimStartMs || 0) / 1000; } catch (_) {}
+        }
+        isPreviewingMusic = true;
+        if (btn) btn.textContent = '⏸ Stop Preview';
+        bgAudioEl.play().catch(() => {
+          isPreviewingMusic = false;
+          if (btn) btn.textContent = '▶ Preview Music';
+          showToast('Tap again to allow audio playback in browser');
+        });
       });
 
       document.getElementById('audioFadeInCheck').addEventListener('change', (e) => {
@@ -8078,8 +8334,18 @@
         commitChange(() => { state.project.audioTrack.fadeOut = e.target.checked; });
       });
 
+      document.getElementById('audioLoopCheck')?.addEventListener('change', (e) => {
+        if (!state.project.audioTrack) return;
+        commitChange(() => { state.project.audioTrack.loop = e.target.checked; });
+        if (bgAudioEl) bgAudioEl.loop = e.target.checked;
+      });
+
       document.getElementById('removeAudioBtn').addEventListener('click', () => {
-        if (bgAudioEl) { bgAudioEl.pause(); bgAudioEl = null; }
+        isPreviewingMusic = false;
+        const prevBtn = document.getElementById('previewAudioBtn');
+        if (prevBtn) prevBtn.textContent = '▶ Preview Music';
+        if (bgAudioEl) { try { bgAudioEl.pause(); } catch (_) {} bgAudioEl = null; }
+        if (bgAudioUrl) { try { URL.revokeObjectURL(bgAudioUrl); } catch (_) {} bgAudioUrl = null; }
         commitChange(() => { state.project.audioTrack = null; });
       });
 
@@ -8218,7 +8484,10 @@
 
         const stream = canvas.captureStream(30);
         try {
-          if (bgAudioEl && (bgAudioEl.captureStream || bgAudioEl.mozCaptureStream)) {
+          if (bgAudioDestNode && bgAudioDestNode.stream) {
+            if (bgAudioCtx && bgAudioCtx.state === 'suspended') await bgAudioCtx.resume().catch(() => {});
+            bgAudioDestNode.stream.getAudioTracks().forEach(t => stream.addTrack(t));
+          } else if (bgAudioEl && (bgAudioEl.captureStream || bgAudioEl.mozCaptureStream)) {
             const aStream = bgAudioEl.captureStream ? bgAudioEl.captureStream() : bgAudioEl.mozCaptureStream();
             aStream.getAudioTracks().forEach(t => stream.addTrack(t));
           }
