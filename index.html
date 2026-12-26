@@ -2684,7 +2684,6 @@
       const snapGuideY = document.getElementById('snapGuideY');
       const timeReadout = document.getElementById('timeReadout');
       const playPauseBtn = document.getElementById('playPauseBtn');
-      const playPauseIcon = document.getElementById('playPauseIcon');
       const rewindBtn = document.getElementById('rewindBtn');
       const timelineViewport = document.getElementById('timelineViewport');
       const timelineContent = document.getElementById('timelineContent');
@@ -2988,9 +2987,8 @@
             ASPECT_RATIOS.fit = cfg;
           }
         }
-        const ramScale = (isLowRamMode() && !state.isExporting) ? 0.62 : 1;
-        canvas.width = Math.max(240, Math.round((cfg.w * ramScale) / 2) * 2);
-        canvas.height = Math.max(240, Math.round((cfg.h * ramScale) / 2) * 2);
+        canvas.width = Math.max(240, Math.round(cfg.w / 2) * 2);
+        canvas.height = Math.max(240, Math.round(cfg.h / 2) * 2);
         scratchCanvas.width = cfg.w;
         scratchCanvas.height = cfg.h;
         fxTintCanvas.width = cfg.w;
@@ -5649,8 +5647,10 @@
       }
 
       function updatePlayButton() {
-        playPauseIcon.setAttribute('data-lucide', state.isPlaying ? 'pause' : 'play');
-        lucide.createIcons({ nodes: [playPauseIcon] });
+        const iconName = state.isPlaying ? 'pause' : 'play';
+        playPauseBtn.innerHTML = `<i data-lucide="${iconName}" class="w-5 h-5 fill-current"></i>`;
+        playPauseBtn.title = state.isPlaying ? 'Pause (Space)' : 'Play (Space)';
+        lucide.createIcons({ nodes: [playPauseBtn] });
       }
 
       // --- Interactive Drag Handles Over Canvas (Text + Stickers) ---
@@ -5854,7 +5854,17 @@
       function updatePlayheadUI() {
         const total = getTotalDurationMs();
         timeReadout.textContent = `${formatTime(state.playheadMs)} / ${formatTime(total)}`;
-        playheadEl.style.left = `${msToPx(state.playheadMs)}px`;
+        const playheadPx = msToPx(state.playheadMs);
+        playheadEl.style.left = `${playheadPx}px`;
+        if (state.isPlaying) {
+          const viewportRect = timelineViewport.getBoundingClientRect();
+          const playheadClientX = timelineContent.getBoundingClientRect().left + playheadPx;
+          const rightMargin = Math.min(48, timelineViewport.clientWidth / 4);
+          const visibleRight = viewportRect.right - rightMargin;
+          if (playheadClientX > visibleRight) {
+            timelineViewport.scrollLeft += playheadClientX - visibleRight;
+          }
+        }
         const hit = getClipAt(state.playheadMs);
         splitBtn.disabled = !hit || hit.offsetMs < MIN_CLIP_MS || (hit.clipDurationMs - hit.offsetMs) < MIN_CLIP_MS;
         const fxSegStatusEl = document.getElementById('fxSegmentStatus');
@@ -8098,7 +8108,7 @@
 
       // Keyboard Shortcuts
       window.addEventListener('keydown', (e) => {
-        if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') return;
+        if (e.target.closest?.('input, textarea, select, button, a, [contenteditable="true"]')) return;
         if (e.code === 'Space') {
           e.preventDefault();
           state.isPlaying ? pausePlayback() : startPlayback();
