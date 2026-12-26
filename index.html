@@ -255,6 +255,9 @@
           <button id="homeBellBtn" title="Notifications" class="w-9 h-9 rounded-full hover:bg-white/10 flex items-center justify-center text-gray-200 transition">
             <i data-lucide="bell" class="w-5 h-5"></i>
           </button>
+          <button id="homeShareBtn" title="Share Maru" aria-label="Share Maru" class="w-9 h-9 rounded-full hover:bg-white/10 flex items-center justify-center text-gray-200 transition">
+            <i data-lucide="share-2" class="w-5 h-5"></i>
+          </button>
           <button id="homeSettingsBtn" title="Settings" class="w-9 h-9 rounded-full hover:bg-white/10 flex items-center justify-center text-gray-200 transition">
             <i data-lucide="settings" class="w-5 h-5"></i>
           </button>
@@ -377,6 +380,26 @@
   </div>
 
   <!-- Home Modals (All Tools & Settings & Project Menu) -->
+  <div id="homeShareModal" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="homeShareTitle">
+    <div class="bg-[#18191f] text-gray-100 border border-white/10 w-full max-w-sm rounded-2xl p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 id="homeShareTitle" class="font-bold text-base text-white">Share Maru</h3>
+          <p class="text-xs text-gray-400 mt-1">Invite someone to try Maru Video Editor.</p>
+        </div>
+        <button id="closeHomeShareBtn" type="button" aria-label="Close share options" class="p-1.5 rounded-full hover:bg-white/10 text-gray-400"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div class="grid grid-cols-2 gap-2 text-xs font-semibold">
+        <button id="shareAppNativeBtn" type="button" class="py-2.5 px-3 rounded-xl maru-gradient text-black flex items-center justify-center gap-2 transition hover:opacity-90"><i data-lucide="share-2" class="w-4 h-4"></i> More options</button>
+        <button id="shareAppCopyBtn" type="button" class="py-2.5 px-3 rounded-xl bg-[#23252c] hover:bg-[#2d3039] border border-white/10 text-gray-100 flex items-center justify-center gap-2 transition"><i data-lucide="copy" class="w-4 h-4"></i> Copy link</button>
+        <button id="shareAppWhatsAppBtn" type="button" class="py-2.5 px-3 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-emerald-200 transition">WhatsApp</button>
+        <button id="shareAppTelegramBtn" type="button" class="py-2.5 px-3 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/35 text-sky-200 transition">Telegram</button>
+        <button id="shareAppXBtn" type="button" class="py-2.5 px-3 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-gray-100 transition">X / Post</button>
+        <button id="shareAppEmailBtn" type="button" class="py-2.5 px-3 rounded-xl bg-[#23252c] hover:bg-[#2d3039] border border-white/10 text-gray-100 transition">Email</button>
+      </div>
+    </div>
+  </div>
+
   <div id="allToolsModal" class="hidden fixed inset-0 z-50 bg-black/80 flex items-end sm:items-center justify-center p-0 sm:p-4">
     <div class="bg-[#18191f] text-gray-100 border border-white/10 w-full max-w-md rounded-t-3xl sm:rounded-2xl p-5 space-y-4 shadow-2xl">
       <div class="flex items-center justify-between">
@@ -8845,6 +8868,67 @@
       });
 
       syncPermissionUI();
+
+      const homeShareModal = document.getElementById('homeShareModal');
+      const appShareUrl = window.location.href;
+      const appShareText = 'Try Maru Video Editor — a browser-based video editor.';
+      async function copyAppShareLink() {
+        let copied = false;
+        try {
+          await navigator.clipboard.writeText(appShareUrl);
+          copied = true;
+        } catch (_) {
+          const input = document.createElement('textarea');
+          input.value = appShareUrl;
+          input.setAttribute('readonly', '');
+          input.style.position = 'fixed';
+          input.style.opacity = '0';
+          document.body.appendChild(input);
+          input.select();
+          try { copied = document.execCommand('copy'); } catch (_) {}
+          input.remove();
+        }
+        showToast(copied ? 'Maru link copied!' : 'Could not copy the link. Please copy it from the address bar.');
+      }
+      function openAppShareDestination(url) {
+        homeShareModal.classList.add('hidden');
+        window.open(url, '_blank', 'noopener,noreferrer');
+      }
+
+      document.getElementById('homeShareBtn').addEventListener('click', () => {
+        homeShareModal.classList.remove('hidden');
+      });
+      document.getElementById('closeHomeShareBtn').addEventListener('click', () => {
+        homeShareModal.classList.add('hidden');
+      });
+      homeShareModal.addEventListener('click', event => {
+        if (event.target === homeShareModal) homeShareModal.classList.add('hidden');
+      });
+      document.getElementById('shareAppNativeBtn').addEventListener('click', async () => {
+        if (!navigator.share) {
+          await copyAppShareLink();
+          return;
+        }
+        try {
+          await navigator.share({ title: 'Maru Video Editor', text: appShareText, url: appShareUrl });
+          homeShareModal.classList.add('hidden');
+        } catch (err) {
+          if (err && err.name !== 'AbortError') showToast('Could not open the share menu. Try another option.');
+        }
+      });
+      document.getElementById('shareAppCopyBtn').addEventListener('click', copyAppShareLink);
+      document.getElementById('shareAppWhatsAppBtn').addEventListener('click', () => {
+        openAppShareDestination(`https://wa.me/?text=${encodeURIComponent(`${appShareText} ${appShareUrl}`)}`);
+      });
+      document.getElementById('shareAppTelegramBtn').addEventListener('click', () => {
+        openAppShareDestination(`https://t.me/share/url?url=${encodeURIComponent(appShareUrl)}&text=${encodeURIComponent(appShareText)}`);
+      });
+      document.getElementById('shareAppXBtn').addEventListener('click', () => {
+        openAppShareDestination(`https://twitter.com/intent/tweet?text=${encodeURIComponent(appShareText)}&url=${encodeURIComponent(appShareUrl)}`);
+      });
+      document.getElementById('shareAppEmailBtn').addEventListener('click', () => {
+        window.location.href = `mailto:?subject=${encodeURIComponent('Try Maru Video Editor')}&body=${encodeURIComponent(`${appShareText}\n\n${appShareUrl}`)}`;
+      });
 
       document.getElementById('homeSettingsBtn').addEventListener('click', () => {
         syncAuthUI();
